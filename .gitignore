@@ -1,0 +1,5 @@
+.vscode
+*/__pycache__
+data
+user_data
+prediction_result
