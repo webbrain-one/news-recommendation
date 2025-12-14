@@ -51,16 +51,17 @@ def word2vec(df_, f1, f2, model_path):
     if os.path.exists(f'{model_path}/w2v.m'):
         model = Word2Vec.load(f'{model_path}/w2v.m')
     else:
+        # gensim 3.8.x uses `size` and `iter`; `vector_size`/`epochs` are for 4.x
         model = Word2Vec(sentences=sentences,
-                         vector_size=256,
-                         window=3,
-                         min_count=1,
-                         sg=1,
-                         hs=0,
-                         seed=seed,
-                         negative=5,
-                         workers=10,
-                         epochs=1)
+                 size=256,
+                 window=3,
+                 min_count=1,
+                 sg=1,
+                 hs=0,
+                 seed=seed,
+                 negative=5,
+                 workers=10,
+                 iter=1)
         model.save(f'{model_path}/w2v.m')
 
     article_vec_map = {}

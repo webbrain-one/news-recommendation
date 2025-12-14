@@ -263,9 +263,10 @@ if __name__ == '__main__':
     log.debug(f'df_feature.columns: {df_feature.columns.tolist()}')
 
     # 点击的新闻的 words_count 统计值
-    df_temp = df_click.groupby(['user_id']).agg(
+    # pandas 0.25 对带 lambda 的命名聚合偶尔会报列名缺失，改用内置 'last'
+    df_temp = df_click.groupby('user_id').agg(
         user_clicked_article_words_count_mean=('words_count', 'mean'),
-        user_click_last_article_words_count=('words_count', lambda x: x.iloc[-1])
+        user_click_last_article_words_count=('words_count', 'last')
     ).reset_index()
     df_feature = df_feature.merge(df_temp, how='left')
 
@@ -273,8 +274,9 @@ if __name__ == '__main__':
     log.debug(f'df_feature.columns: {df_feature.columns.tolist()}')
 
     # 点击的新闻的 created_at_ts 统计值 
+    # 使用内置 'last' 规避 pandas 0.25 对 lambda 命名聚合的列名问题
     df_temp = df_click.groupby('user_id').agg(
-        user_click_last_article_created_time=('created_at_ts', lambda x: x.iloc[-1]),
+        user_click_last_article_created_time=('created_at_ts', 'last'),
         user_clicked_article_created_time_max=('created_at_ts', 'max')
     ).reset_index()
     df_feature = df_feature.merge(df_temp, how='left')
@@ -284,7 +286,7 @@ if __name__ == '__main__':
 
     # 点击的新闻的 click_timestamp 统计值
     df_temp = df_click.groupby('user_id').agg(
-        user_click_last_article_click_time=('click_timestamp', lambda x: x.iloc[-1]),
+        user_click_last_article_click_time=('click_timestamp', 'last'),
         user_clicked_article_click_time_mean=('click_timestamp', 'mean')
     ).reset_index()
     df_feature = df_feature.merge(df_temp, how='left')

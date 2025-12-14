@@ -61,10 +61,8 @@ def train_model(df_feature, df_query):
         random_state=seed,
         importance_type='gain',
         metric=None,
-        # GPU 相关参数
-        device_type='gpu',  # 使用 device_type 替代 device
-        gpu_device_id=0,
-        gpu_use_dp=True,    # 使用双精度
+        # 改用 CPU（pip 安装的 lightgbm 默认不带 GPU 支持）
+        device_type='cpu',
         boost_from_average=True
     )
 
@@ -78,29 +76,26 @@ def train_model(df_feature, df_query):
     for fold_id, (trn_idx, val_idx) in enumerate(
             kfold.split(df_train[feature_names], df_train[ycol],
                         df_train['user_id'])):
-        X_train = df_train.iloc[trn_idx][feature_names]
-        Y_train = df_train.iloc[trn_idx][ycol]
+        # 转成 numpy array 避免 pandas 0.25 + numpy 1.19 的 select_dtypes bug
+        X_train = df_train.iloc[trn_idx][feature_names].values
+        Y_train = df_train.iloc[trn_idx][ycol].values
 
-        X_val = df_train.iloc[val_idx][feature_names]
-        Y_val = df_train.iloc[val_idx][ycol]
+        X_val = df_train.iloc[val_idx][feature_names].values
+        Y_val = df_train.iloc[val_idx][ycol].values
 
         log.debug(
             f'\nFold_{fold_id + 1} Training ================================\n'
         )
 
-        # 创建回调函数列表
-        callbacks = [
-            lgb.log_evaluation(period=100),
-            lgb.early_stopping(stopping_rounds=100)
-        ]
-
+        # lightgbm 3.x 用 verbose 和 early_stopping_rounds 参数代替 callbacks
         lgb_model = model.fit(
             X_train,
             Y_train,
             eval_set=[(X_train, Y_train), (X_val, Y_val)],
             eval_names=['train', 'valid'],
             eval_metric='auc',
-            callbacks=callbacks
+            verbose=100,
+            early_stopping_rounds=100
         )
 
         pred_val = lgb_model.predict_proba(
@@ -110,7 +105,7 @@ def train_model(df_feature, df_query):
         oof.append(df_oof)
 
         pred_test = lgb_model.predict_proba(
-            df_test[feature_names], num_iteration=lgb_model.best_iteration_)[:,
+            df_test[feature_names].values, num_iteration=lgb_model.best_iteration_)[:,
                                                                              1]
         prediction['pred'] += pred_test / 5
 
@@ -181,7 +176,9 @@ if __name__ == '__main__':
         df_feature = pd.read_pickle('../user_data/data/offline/feature.pkl')
         df_query = pd.read_pickle('../user_data/data/offline/query.pkl')
 
-        for f in df_feature.select_dtypes('object').columns:
+        # pandas 0.25 + numpy 1.19 兼容：手动筛选 object 列
+        obj_cols = [c for c in df_feature.columns if df_feature[c].dtype == 'object']
+        for f in obj_cols:
             lbl = LabelEncoder()
             df_feature[f] = lbl.fit_transform(df_feature[f].astype(str))
 
